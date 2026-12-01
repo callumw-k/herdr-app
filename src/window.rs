@@ -34,6 +34,7 @@ use std::time::{Duration, Instant, SystemTime};
 const HEADER_HEIGHT: f32 = 30.0;
 const HANDLE: f32 = 6.0;
 const STACK_BAR_HEIGHT: f32 = 26.0;
+const FLOAT_RADIUS: f32 = 8.0;
 /// How often the window catches up with the core when nothing urgent arrives.
 const TICK: Duration = Duration::from_millis(500);
 /// How often machines, which send no events, are asked about.
@@ -5110,12 +5111,7 @@ impl AppWindow {
     /// The shown tab block's pane frame, if its panes are framed now: when
     /// the tab is split, or always with `lone`.
     fn pane_frame(&self) -> Option<pane_size::TabFrame<'_>> {
-        self.tab_frame(self.model.active_tab()?)
-    }
-
-    /// The shown tab block's pane frame for any tab (the floats too).
-    fn tab_frame(&self, tab: &Tab) -> Option<pane_size::TabFrame<'_>> {
-        pane_size::TabFrame::for_tab(self.pane_style()?, tab)
+        pane_size::TabFrame::for_tab(self.pane_style()?, self.model.active_tab()?)
     }
 
     fn sync_terminal_padding(&self, cx: &mut Context<Self>) {
@@ -5225,6 +5221,8 @@ impl AppWindow {
         let s = settings::get();
         let span = |v: f32| if v <= 1.0 { relative(v) } else { settings::z(v).into() };
         let (w, h): (DefiniteLength, DefiniteLength) = (span(s.float_width), span(s.float_height));
+        let style = self.pane_style().cloned().map(|style| PaneFrame { radius: style.radius.or(Some(FLOAT_RADIUS)), ..style });
+        let frame = style.as_ref().and_then(|style| pane_size::TabFrame::for_tab(style, floats));
         let body = div()
             .id(SharedString::from(format!("floats-{}", floats.id)))
             .w(w)
@@ -5233,10 +5231,10 @@ impl AppWindow {
             .max_h_full()
             .flex()
             .bg(c("background"))
-            .rounded(settings::z(8.0))
+            .rounded(settings::z(FLOAT_RADIUS))
             .shadow_lg()
             .occlude()
-            .child(self.render_tab(floats, focused, self.tab_frame(floats), corners::Scope::Disabled, rendered_dividers, cx));
+            .child(self.render_tab(floats, focused, frame, corners::Scope::Disabled, rendered_dividers, cx));
         div()
             .absolute()
             .inset_0()
