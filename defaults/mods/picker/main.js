@@ -47,7 +47,7 @@ function spaceColor(t, p) {
 }
 
 function chip(t, w, size, radius, text) {
-  return h_flex().size(size).flex_none().rounded(radius).bg(spaceColor(t, w)).items_center().justify_center().text_size(text).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?");
+  return h_flex().size(size).flex_none().rounded(radius).bg(spaceColor(t, w)).items_center().justify_center().text_size(text).font_bold().text_color("#ffffff").child(spaceAvatar(w.name));
 }
 
 function lit(t, text, hits, color) {
@@ -106,6 +106,14 @@ function match(words, main, more = []) {
     if (m) hits.push(...m.hits);
   }
   return { score, hits };
+}
+
+// Keep the whole leading emoji in the avatar (same rule in spaces and picker).
+// Newer pictographs such as 🖥 may be drawn as emoji without VS16. A trailing
+// selector, modifier or joiner can signal that we matched only part of a glyph.
+const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
+function spaceAvatar(name) {
+  return EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?");
 }
 
 export default class Picker extends View {
