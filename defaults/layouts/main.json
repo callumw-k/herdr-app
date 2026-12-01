@@ -357,7 +357,7 @@
                       },
                       "focus_lone": false,
                       "veil": 0.15,
-                      "lone": true,
+                      "lone": false,
                       "header": {
                         "content": {
                           "mod": "sheet-pane"
