@@ -61,10 +61,10 @@ export function playSound(sound: string): null;
  * "" gives the space or tab Herdr's automatic name again. The main ones:
  * Spaces: space.new {name?, folder?, tab?, argv?, task?, machine?, focus?}, space.close {id?}, space.rename {id?, name},
  *   space.move {id, index}, space.select {index | id}, space.next, space.prev.
- * Tabs: tab.new {name?, space?, folder?, argv?, task?, focus?} (argv: an agent, task: its first message)
+ * Tabs: tab.new {name?, space?, folder?, argv?, task?, parent?, focus?} (argv: an agent, task: its first message)
  *   or {name?, space?, mod, props?, focus?} (a tab whose only pane is a mod),
  *   tab.close {id?}, tab.rename {id?, name}, tab.move {id?, index | by} (by: -1 left, 1 right, wrapping), tab.select {index | id},
- *   tab.next, tab.prev.
+ *   tab.next, tab.prev, tab.next_global, tab.prev_global (across every space).
  * New spaces and tabs take focus by default. Boolean focus: false keeps the shown
  * space, selected tab and keyboard focus; background tabs are appended in creation order.
  * With no space shown, a new space is shown even with focus: false.
@@ -103,6 +103,9 @@ export function run(name: string, args?: Record<string, unknown>): null;
 
 export type Status = "working" | "blocked" | "done" | "idle";
 
+/** How a tab lays out its panes (tab.arrange); null: split by hand. */
+export type Arrangement = "vertical" | "horizontal" | "grid" | "stacked";
+
 /** A named piece of work in a space: shared through that machine's core doc.
  * Remote space/tab/pane ids have a machine/ prefix; labels on that machine omit it.
  * Selection, focus, zoom and settled state belong to this screen only. */
@@ -119,6 +122,11 @@ export interface TabInfo {
   /** Most urgent agent status in it, or null. */
   status: Status | null;
   panes: number;
+  /** Rebuilt evenly from its pane order whenever a pane comes or goes; null: split by hand. */
+  arrangement: Arrangement | null;
+  /** The tab it nests under (tab.new from inside a pane, or {parent}), in the same space; null: top-level.
+   *  Shown as `parent › child`. */
+  parent: string | null;
   zoomed: boolean;
   /** Put away on this screen (tab.settle): lists hide it or fold it; it keeps running and comes back
    *  when shown or when an agent in it needs the person. */
@@ -141,6 +149,10 @@ export interface SpaceInfo {
   named: boolean;
   /** Where its new terminals start (on its machine; empty: that machine's home). */
   folder: string;
+  /** The folder it's pinned to (space.pin), on its machine: shells that change into it move here. Null: not pinned. */
+  path: string | null;
+  /** The declared repo (settings.json `repos`) its pin, else its first terminal's folder, is in. Null: none. */
+  repo: string | null;
   /** The machine it lives on (`hc machine ls`), null for this one. */
   machine: string | null;
   /** The git branch of the terminal it shows first, if any. */
@@ -150,6 +162,8 @@ export interface SpaceInfo {
   /** Most urgent agent status in it (blocked > done > working > idle), or null. */
   status: Status | null;
   tabs: TabInfo[];
+  /** Terminals floating over every tab of the space (float.new), or null. Shown and focused are this screen's. */
+  floats: { id: string; panes: number; arrangement: Arrangement | null; status: Status | null; shown: boolean; focused: boolean } | null;
 }
 
 /** Machines' layout documents on this connection. Null names this computer.
@@ -182,9 +196,14 @@ export interface AgentInfo {
   pane: string;
   space: string;
   space_name: string;
+  /** The floats' id for a float. */
   tab: string;
+  /** 0 for a float. */
   tab_index: number;
+  /** "floats" for a float. */
   tab_name: string;
+  /** Floating over its space's tabs. */
+  float: boolean;
   /** "done" means it finished while you weren't looking; it becomes "idle" once you look
    *  (here or on another Herdr client). */
   status: Status;
@@ -227,7 +246,10 @@ export interface PaneInfo {
    *  pane, mod, tab, title, name, focused and zoomed are set. */
   terminal: string | null;
   mod?: string;
+  /** The floats' id for a float. */
   tab: string;
+  /** Floating over its space's tabs. */
+  float: boolean;
   /** The terminal's title (what the program set), or the mod's name. */
   title: string;
   /** The name someone gave it (`pane.rename`), or null. */
@@ -370,7 +392,7 @@ export function placement(): {
 /** Every theme color by name: background (the terminals'), surface, canvas (behind cards),
  *  chrome (sidebars and bars), popover, raised, hover, selected, border, input, foreground,
  *  muted, dim, accent, accent_foreground, solid and solid_foreground (a primary button: ink on
- *  paper, paper on ink), selection, working, blocked, done, idle, unknown, ansi0..ansi15.
+ *  paper, paper on ink), selection, working, blocked, done, idle, unknown, float (the floats' frame), ansi0..ansi15.
  *  Light and dark themes name the same colors, so a mod that uses them follows both. */
 export function theme(): Record<string, string>;
 
