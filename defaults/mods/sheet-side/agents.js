@@ -1,6 +1,7 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
+import { RAIL_CELL, RAIL_ROW, railBadge } from "./sidebar.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
@@ -65,6 +66,13 @@ function mark(t, status, compact = false) {
   const dot = div().size(7).rounded_full();
   if (status === "idle") return slot.child(dot.border(1.5).border_color(t.idle ?? t.dim));
   return status === "done" ? slot.child(dot.bg(t.done)) : slot;
+}
+
+function railMark(t, status) {
+  if (status === "working") return h_flex().absolute().right(-5).bottom(-4).size(11).rounded_full().bg(t.chrome)
+    .items_center().justify_center().child(svg("mods/workspace-chrome/spinner.svg").size(9).text_color(t.working).spin(900));
+  if (status === "blocked") return railBadge(t, t.blocked, 8);
+  return status === "done" ? railBadge(t, t.done) : null;
 }
 
 // Agent address -> helpers folded (true) or shown (false), as the person last chose. Read fresh
@@ -261,11 +269,16 @@ export class AgentList {
     const ordered = [...pinned, ...rest];
     setAgentOrder(ordered.map(({ agent }) => agent.address));
     // A fixed cell centered in the rail: the rail is wider where window buttons sit above it.
-    if (rail) return ordered.map(({ agent: a }, i) => h_flex().flex_none().justify_center().child(h_flex().id(`agent-${a.address}`).w(36).h(26).px(1).gap(3)
-      .rounded(6).flex_none().items_center().when(a.focused, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
-      .tooltip(`${a.space_name} · ${a.tab_name}`).on_click(() => run("pane.focus", { pane: a.pane }))
-      .child(h_flex().flex_1().min_w(0).justify_end().child(appIcon(a.program, 15, t) ?? div().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1))))
-      .child(mark(t, a.status, true))));
+    if (rail) return ordered.map(({ agent: a }, i) => {
+      const badge = railMark(t, a.status);
+      return h_flex().flex_none().justify_center().child(h_flex().id(`agent-${a.address}`).w(RAIL_CELL).h(RAIL_ROW)
+        .rounded(6).flex_none().items_center().justify_center().when(a.focused, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
+        .tooltip(`${a.space_name} · ${a.tab_name}`).on_click(() => run("pane.focus", { pane: a.pane }))
+        .child(div().relative().flex_none()
+          .child(div().when(a.status === "idle" && !a.focused, el => el.opacity(0.55))
+            .child(appIcon(a.program, 15, t) ?? div().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1))))
+          .when(Boolean(badge), el => el.child(badge))));
+    });
 
     const titles = labelsFor(ordered.map(({ agent }) => agent));
     const shown = focused()?.agent;

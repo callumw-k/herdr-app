@@ -105,3 +105,40 @@ test("a click after feedback expires follows the pin state shown by the row", as
   await h.settled();
   expect(h.labels).toEqual([["label", "cloud/t1", "herdr.pinned="], ["label", "cloud/t1", "herdr.pinned="]]);
 });
+
+test("the rail fits the spaces block once, and unfolding restores the split it had", async () => {
+  const store = new Map<string, unknown>();
+  const runs: unknown[][] = [];
+  let spaces: any = { id: "spaces", min: 90, size: { px: 200 } };
+  const bindings = {
+    View: class {}, checking: () => false, layout: () => ({ id: "root", children: [spaces] }),
+    findNode: (node: any, id: string) => node.children.find((c: any) => c.id === id),
+    SPACES: { id: "spaces" }, spacesSizeKey: () => "spaces.size",
+    shared: (key: string) => store.get(key), setShared: (key: string, value: unknown) => store.set(key, value),
+    run: (...args: unknown[]) => runs.push(args),
+  };
+  const SheetSide = await load("sheet-side", "main.js", "SheetSide", bindings);
+  const view = new SheetSide();
+  view.spaces = { railHeight: 6 * 28 };
+
+  view.fitSpaces(true);
+  expect(store.get("spaces.size")).toEqual({ px: 200 });
+  expect(runs).toEqual([["layout.resize", { id: "spaces", px: 35 + 168 }]]);
+  spaces = { ...spaces, size: { px: 210 } };
+  view.fitSpaces(true);
+  expect(runs).toHaveLength(1);
+  expect(store.get("spaces.size")).toEqual({ px: 200 });
+
+  view.fitSpaces(false);
+  expect(runs.at(-1)).toEqual(["layout.resize", { id: "spaces", px: 200 }]);
+  expect(store.get("spaces.size")).toBeNull();
+  view.fitSpaces(false);
+  expect(runs).toHaveLength(2);
+
+  view.spaces.railHeight = 28;
+  spaces = { ...spaces, size: { weight: 1 } };
+  view.fitSpaces(true);
+  expect(runs.at(-1)).toEqual(["layout.resize", { id: "spaces", px: 90 }]);
+  view.fitSpaces(false);
+  expect(runs.at(-1)).toEqual(["layout.resize", { id: "spaces", weight: 1 }]);
+});

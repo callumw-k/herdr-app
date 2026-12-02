@@ -1,11 +1,18 @@
+import { div } from "gpui-kit";
 import { layout, layoutOptions, run, setShared, shared, window } from "herdr";
 
 export const SIDEBAR = { id: "sidebar" };
+export const SPACES = { id: "spaces" };
 export const DEFAULT_SIDEBAR_WIDTH = 268;
+export const RAIL_CELL = 36;
+export const RAIL_ROW = 28;
+export const railBadge = (t, color, size = 6) => div().absolute().right(-3).bottom(-2).size(size).rounded_full()
+  .border_1().border_color(t.chrome).bg(color);
 export const expanded = width => typeof width === "number" && width >= 160;
 export const railWidth = () => window()?.platform === "macos" ? 76 : 44;
 export const sidebarMode = () => layoutOptions().sidebar_button === "hide" ? "hide" : "rail";
 export const sidebarWidthKey = (name = shared("layout")) => JSON.stringify(["sidebar.width", name]);
+export const spacesSizeKey = (name = shared("layout")) => JSON.stringify(["spaces.size", name]);
 export const resizeSidebar = px => run("layout.resize", { ...SIDEBAR, px });
 // A hidden sidebar leaves the sheet at the window's edge, so a margin takes its place.
 // Both changes go out together: one resize for the terminals, not two.

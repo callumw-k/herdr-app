@@ -1,10 +1,16 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
+import { agents, checking, keys, layout, openOverlay, props, run, setShared, shared, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
-import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
+import { SIDEBAR, SPACES, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, spacesSizeKey, toggleSidebar } from "./sidebar.js";
+
+const SPACES_FRAME = 31 + 4;
+const railToggleOnTop = () => {
+  const w = window();
+  return !(w?.platform === "macos" && !w?.fullscreen && w?.titlebar === "none");
+};
 
 export default class SheetSide extends View {
   init(_props, cx) {
@@ -42,9 +48,9 @@ export default class SheetSide extends View {
       toggleSidebar);
     const hasLights = mac && !window()?.fullscreen;
     if (narrow) {
-      // The bottom expand button stays clear of the native title bar at any zoom.
+      // The footer's expand button stays clear of the native title bar at any zoom.
       const rail = h_flex().size_full().justify_center();
-      return hasLights && window()?.titlebar === "none" ? rail : rail.pt(11).items_center().child(toggle);
+      return railToggleOnTop() ? rail.pt(11).items_center().child(toggle) : rail;
     }
 
     // The window buttons take this row's left side, so the search field sits under them.
@@ -75,9 +81,9 @@ export default class SheetSide extends View {
       props: { menu: "machines" } });
     const settings = this.button(t, "sheet-settings", "settings", "Settings", () => run("app.settings"))
       .relative().when(Boolean(updates().app.ready), el => el.child(div().absolute().top(3).right(3).size(5).rounded_full().bg(t.accent)));
-    if (narrow) return h_flex().size_full().items_center().justify_center()
-      .child(this.button(t, "sheet-machines", machine ? "server" : "monitor", label, openMachines).w(22))
-      .child(settings.w(22));
+    if (narrow) return h_flex().size_full().gap(4).items_center().justify_center()
+      .when(!railToggleOnTop(), el => el.child(this.button(t, "sheet-sidebar-expand", "sidebar", "Expand sidebar", toggleSidebar)))
+      .child(settings);
 
     // A hairline like the one over Agents: a long list ends here instead of running into the footer.
     return h_flex().size_full().px(8).items_center().justify_between().border_t(1).border_color(t.border)
@@ -102,6 +108,7 @@ export default class SheetSide extends View {
     const searchRow = mac && !narrow && !window()?.fullscreen;
     const allSpaces = spaces();
     const spaceRows = this.spaces.rows(t, narrow, allSpaces);
+    this.fitSpaces(narrow);
     const active = allSpaces.find(s => s.active)?.id;
     if (active !== this.revealed || this.spaces.activeAt !== this.revealedAt || this.narrow !== narrow) {
       this.revealed = active;
@@ -138,11 +145,28 @@ export default class SheetSide extends View {
       .when(!narrow && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
         .tooltip("Older versions and agents inside tmux may not report it.")
         .child("Agents show up here once they report their status.")))
-      .child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8)
-        .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow)))
-      .when(narrow, el => el.child(h_flex().h(28).flex_none().items_center().justify_center()
-        .child(div().id("sheet-agents-expand").text_color(t.dim).hover(s => s.text_color(t.foreground)).tooltip("Expand sidebar")
-          .on_click(toggleSidebar).child("»"))));
+      .child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8).when(narrow, el => el.pt(4))
+        .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow)));
+  }
+
+  fitSpaces(narrow) {
+    if (checking()) return;
+    const node = findNode(layout(), SPACES.id);
+    if (!node || node.hidden) return;
+    const key = spacesSizeKey();
+    const saved = shared(key);
+    if (!narrow) {
+      if (!saved) return;
+      run("layout.resize", { ...SPACES, ...(typeof saved.px === "number" ? { px: saved.px } : { weight: saved.weight ?? 1 }) });
+      setShared(key, null);
+      this.fitted = null;
+      return;
+    }
+    if (!saved) setShared(key, node.size ?? { weight: 1 });
+    const px = Math.max(node.min ?? 0, SPACES_FRAME + this.spaces.railHeight);
+    if (px === this.fitted || px === node.size?.px) return;
+    this.fitted = px;
+    run("layout.resize", { ...SPACES, px });
   }
 
   render() {
