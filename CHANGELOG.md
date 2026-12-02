@@ -1,21 +1,5 @@
 # Herdr changelog
 
-## [0.2.1] - 2026-11-08
-
-### New
-- **Spaces can follow your folders.** Alt+. pins the shown space to its folder, and a shell that cds into that folder, or anywhere below it, moves to the space once it's back at its prompt. Folders listed under repos in settings each get one space: a shell that cds in joins the space already open there, which gets pinned, and the focused shell starts one when there isn't one. Alt+Shift+. adds or removes the shown space's folder. A shell only moves between spaces on its own machine, and floats stay where they are.
-- **Tabs can nest.** herdr-app do tab.new run in a terminal opens the new tab under that terminal's tab: it reads "parent › child", opens next to its siblings, and when the parent closes its children move up a level. --parent picks another tab, and --parent '' makes a top-level one. In the agents list, an agent in a child tab sits under the parent tab's agent.
-- The window title shows the space and tab.
-- A pin shows next to a space in the sidebar when it's pinned or in a declared repo.
-- If you've edited your keys.json, add "alt-.": "space.pin" and "alt->": "space.declare" yourself.
-
-## [0.2.0] - 2026-11-07
-
-### New
-- **Tabs can arrange their panes.** Pick even columns, even rows, a grid, or stacked (the focused pane full size, the rest as title bars), and the tab lays itself out again whenever a pane opens or closes. Alt+] and Alt+[ cycle arrangements, Alt+N adds a pane in the tab's arrangement, and the arrangement setting picks the one new tabs start with. Alt+] and Alt+[ no longer switch tabs: Ctrl+Tab and Ctrl+PageUp/PageDown still do.
-- **Floating terminals.** A space can keep terminals floating over all of its tabs. Alt+F opens, focuses or hides them, Alt+Shift+F opens another, and float_width and float_height set their size. On macOS the Alt keys are Option, which acts as Alt by default on US and ABC keyboard layouts.
-- If you've edited your keys.json, add "alt-]": "tab.arrange:next", "alt-[": "tab.arrange:prev", "alt-n": "pane.add", "alt-f": "float.toggle" and "alt-shift-f": "float.new" yourself.
-
 ## [0.1.18] - 2026-11-24
 
 ### New
