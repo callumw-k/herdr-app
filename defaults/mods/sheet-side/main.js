@@ -1,10 +1,10 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, openOverlay, props, run, setShared, shared, spaces, theme, updates, window } from "herdr";
+import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
-import { SIDEBAR, SPACES, DEFAULT_SIDEBAR_WIDTH, EXPANDED_MIN, RAIL_WIDTH, expanded, findNode, sidebarMode, rememberWidth, resizeSidebar, spacesSizeKey, toggleSidebar } from "./sidebar.js";
+import { SIDEBAR, SPACES, DEFAULT_SIDEBAR_WIDTH, EXPANDED_MIN, RAIL_WIDTH, SNAP_AT, expanded, findNode, fitSpaces, sidebarMode, rememberWidth, resizeSidebar, restoreSpaces, setRailSpaces, toggleSidebar } from "./sidebar.js";
 
 const SPACES_FRAME = 31 + 4;
 const railToggleOnTop = () => {
@@ -152,27 +152,23 @@ export default class SheetSide extends View {
   snapRail(node) {
     const px = node?.size?.px;
     if (checking() || !node || node.hidden || typeof px !== "number" || expanded(px) || px === RAIL_WIDTH) return;
-    resizeSidebar(px < (RAIL_WIDTH + EXPANDED_MIN) / 2 ? RAIL_WIDTH : EXPANDED_MIN);
+    resizeSidebar(px < SNAP_AT ? RAIL_WIDTH : EXPANDED_MIN);
   }
 
   fitSpaces(narrow) {
     if (checking()) return;
+    setRailSpaces(SPACES_FRAME + this.spaces.railHeight);
     const node = findNode(layout(), SPACES.id);
     if (!node || node.hidden) return;
-    const key = spacesSizeKey();
-    const saved = shared(key);
     if (!narrow) {
-      if (!saved) return;
-      run("layout.resize", { ...SPACES, ...(typeof saved.px === "number" ? { px: saved.px } : { weight: saved.weight ?? 1 }) });
-      setShared(key, null);
+      restoreSpaces();
       this.fitted = null;
       return;
     }
-    if (!saved) setShared(key, node.size ?? { weight: 1 });
     const px = Math.max(node.min ?? 0, SPACES_FRAME + this.spaces.railHeight);
     if (px === this.fitted || px === node.size?.px) return;
     this.fitted = px;
-    run("layout.resize", { ...SPACES, px });
+    fitSpaces(node, px);
   }
 
   render() {
@@ -181,7 +177,7 @@ export default class SheetSide extends View {
     const root = layout();
     const node = findNode(root, SIDEBAR.id);
     const width = node?.size?.px ?? DEFAULT_SIDEBAR_WIDTH;
-    const narrow = !expanded(width);
+    const narrow = width < SNAP_AT;
     if (this.part === "top") { rememberWidth(root, node); this.snapRail(node); }
     switch (this.part) {
       case "top": return this.top(t, narrow, window()?.platform === "macos", width);

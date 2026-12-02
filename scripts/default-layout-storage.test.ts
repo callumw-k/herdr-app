@@ -110,28 +110,27 @@ test("the rail fits the spaces block once, and unfolding restores the split it h
   const store = new Map<string, unknown>();
   const runs: unknown[][] = [];
   let spaces: any = { id: "spaces", min: 90, size: { px: 200 } };
-  const bindings = {
-    View: class {}, checking: () => false, layout: () => ({ id: "root", children: [spaces] }),
-    findNode: (node: any, id: string) => node.children.find((c: any) => c.id === id),
-    SPACES: { id: "spaces" }, spacesSizeKey: () => "spaces.size",
-    shared: (key: string) => store.get(key), setShared: (key: string, value: unknown) => store.set(key, value),
+  const herdr = {
+    layout: () => ({ id: "root", children: [spaces] }), layoutOptions: () => ({}),
+    shared: (key: string) => key === "layout" ? "main" : store.get(key), setShared: (key: string, value: unknown) => store.set(key, value),
     run: (...args: unknown[]) => runs.push(args),
   };
-  const SheetSide = await load("sheet-side", "main.js", "SheetSide", bindings);
+  const sidebar = await load("sheet-side", "sidebar.js", "({ SPACES, findNode, fitSpaces, restoreSpaces, setRailSpaces })", herdr);
+  const SheetSide = await load("sheet-side", "main.js", "SheetSide", { View: class {}, checking: () => false, ...herdr, ...sidebar });
   const view = new SheetSide();
   view.spaces = { railHeight: 6 * 28 };
 
   view.fitSpaces(true);
-  expect(store.get("spaces.size")).toEqual({ px: 200 });
+  expect(store.get('["spaces.size","main"]')).toEqual({ px: 200 });
   expect(runs).toEqual([["layout.resize", { id: "spaces", px: 35 + 168 }]]);
   spaces = { ...spaces, size: { px: 210 } };
   view.fitSpaces(true);
   expect(runs).toHaveLength(1);
-  expect(store.get("spaces.size")).toEqual({ px: 200 });
+  expect(store.get('["spaces.size","main"]')).toEqual({ px: 200 });
 
   view.fitSpaces(false);
   expect(runs.at(-1)).toEqual(["layout.resize", { id: "spaces", px: 200 }]);
-  expect(store.get("spaces.size")).toBeNull();
+  expect(store.get('["spaces.size","main"]')).toBeNull();
   view.fitSpaces(false);
   expect(runs).toHaveLength(2);
 
@@ -146,7 +145,7 @@ test("the rail fits the spaces block once, and unfolding restores the split it h
 test("a sidebar dragged narrow snaps to the rail or the narrowest open width, whichever is nearer", async () => {
   const runs: unknown[][] = [];
   const SheetSide = await load("sheet-side", "main.js", "SheetSide", {
-    View: class {}, checking: () => false, RAIL_WIDTH: 44, EXPANDED_MIN: 160,
+    View: class {}, checking: () => false, RAIL_WIDTH: 44, EXPANDED_MIN: 160, SNAP_AT: 102,
     expanded: (px: number) => px >= 160, resizeSidebar: (px: number) => runs.push([px]),
   });
   const view = new SheetSide();
@@ -155,4 +154,23 @@ test("a sidebar dragged narrow snaps to the rail or the narrowest open width, wh
   for (const node of [{ size: { px: 44 } }, { size: { px: 160 } }, { size: { px: 300 } }, { hidden: true, size: { px: 76 } }, null])
     view.snapRail(node);
   expect(runs).toEqual([[44], [44], [160], [160]]);
+});
+
+test("folding and unfolding send the sidebar and spaces resizes in one go", async () => {
+  const store = new Map<string, unknown>([["sidebar.width", 268]]);
+  const runs: unknown[][] = [];
+  let sidebar: any = { id: "sidebar", size: { px: 268 }, children: [{ id: "spaces", min: 90, size: { px: 200 } }] };
+  const side = await load("sheet-side", "sidebar.js", "({ toggleSidebar, setRailSpaces })", {
+    layout: () => ({ id: "root", children: [sidebar] }), layoutOptions: () => ({}),
+    shared: (key: string) => key === "layout" ? "main" : store.get(key), setShared: (key: string, value: unknown) => store.set(key, value),
+    run: (...args: unknown[]) => runs.push(args),
+  });
+  side.setRailSpaces(147);
+  side.toggleSidebar();
+  expect(runs).toEqual([["layout.resize", { id: "sidebar", px: 44 }], ["layout.resize", { id: "spaces", px: 147 }]]);
+
+  runs.length = 0;
+  sidebar = { ...sidebar, size: { px: 44 }, children: [{ id: "spaces", min: 90, size: { px: 147 } }] };
+  side.toggleSidebar();
+  expect(runs).toEqual([["layout.resize", { id: "sidebar", px: 268 }], ["layout.resize", { id: "spaces", px: 200 }]]);
 });

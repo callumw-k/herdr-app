@@ -10,6 +10,7 @@ export const railBadge = (t, color, size = 6) => div().absolute().right(-3).bott
   .border_1().border_color(t.chrome).bg(color);
 export const EXPANDED_MIN = 160;
 export const RAIL_WIDTH = 44;
+export const SNAP_AT = (RAIL_WIDTH + EXPANDED_MIN) / 2;
 export const expanded = width => typeof width === "number" && width >= EXPANDED_MIN;
 export const sidebarMode = () => layoutOptions().sidebar_button === "hide" ? "hide" : "rail";
 export const sidebarWidthKey = (name = shared("layout")) => JSON.stringify(["sidebar.width", name]);
@@ -34,6 +35,23 @@ export function rememberWidth(root, sidebar) {
   if (inherited !== undefined) setShared(key, inherited);
 }
 
+let railSpaces = null;
+export const setRailSpaces = px => { railSpaces = px; };
+
+export function restoreSpaces() {
+  const key = spacesSizeKey();
+  const saved = shared(key);
+  if (!saved) return;
+  run("layout.resize", { ...SPACES, ...(typeof saved.px === "number" ? { px: saved.px } : { weight: saved.weight ?? 1 }) });
+  setShared(key, null);
+}
+
+export function fitSpaces(node, px) {
+  const key = spacesSizeKey();
+  if (!shared(key)) setShared(key, node.size ?? { weight: 1 });
+  run("layout.resize", { ...SPACES, px });
+}
+
 export function findNode(node, id) {
   if (node?.id === id) return node;
   for (const child of node?.children ?? []) {
@@ -52,10 +70,13 @@ export function toggleSidebar() {
     rememberWidth(root, sidebar);
     const remembered = shared(sidebarWidthKey());
     resizeSidebar(expanded(width) ? width : expanded(remembered) ? remembered : DEFAULT_SIDEBAR_WIDTH);
+    restoreSpaces();
     if (sidebar.hidden) showSidebar();
     return;
   }
   setShared(sidebarWidthKey(), width);
-  if (sidebarMode() === "hide") hideSidebar();
-  else resizeSidebar(RAIL_WIDTH);
+  if (sidebarMode() === "hide") return hideSidebar();
+  resizeSidebar(RAIL_WIDTH);
+  const spaces = findNode(root, SPACES.id);
+  if (spaces && !spaces.hidden && railSpaces !== null) fitSpaces(spaces, Math.max(spaces.min ?? 0, railSpaces));
 }
