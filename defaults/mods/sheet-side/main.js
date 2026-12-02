@@ -4,7 +4,7 @@ import { agents, checking, keys, layout, openOverlay, props, run, setShared, sha
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
-import { SIDEBAR, SPACES, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, spacesSizeKey, toggleSidebar } from "./sidebar.js";
+import { SIDEBAR, SPACES, DEFAULT_SIDEBAR_WIDTH, EXPANDED_MIN, RAIL_WIDTH, expanded, findNode, sidebarMode, rememberWidth, resizeSidebar, spacesSizeKey, toggleSidebar } from "./sidebar.js";
 
 const SPACES_FRAME = 31 + 4;
 const railToggleOnTop = () => {
@@ -81,9 +81,7 @@ export default class SheetSide extends View {
       props: { menu: "machines" } });
     const settings = this.button(t, "sheet-settings", "settings", "Settings", () => run("app.settings"))
       .relative().when(Boolean(updates().app.ready), el => el.child(div().absolute().top(3).right(3).size(5).rounded_full().bg(t.accent)));
-    if (narrow) return h_flex().size_full().gap(4).items_center().justify_center()
-      .when(!railToggleOnTop(), el => el.child(this.button(t, "sheet-sidebar-expand", "sidebar", "Expand sidebar", toggleSidebar)))
-      .child(settings);
+    if (narrow) return h_flex().size_full().items_center().justify_center().child(settings);
 
     // A hairline like the one over Agents: a long list ends here instead of running into the footer.
     return h_flex().size_full().px(8).items_center().justify_between().border_t(1).border_color(t.border)
@@ -146,7 +144,15 @@ export default class SheetSide extends View {
         .tooltip("Older versions and agents inside tmux may not report it.")
         .child("Agents show up here once they report their status.")))
       .child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8).when(narrow, el => el.pt(4))
-        .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow)));
+        .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow)))
+      .when(narrow && !railToggleOnTop(), el => el.child(h_flex().h(32).flex_none().items_center().justify_center()
+        .child(this.button(t, "sheet-sidebar-expand", "sidebar", "Expand sidebar", toggleSidebar))));
+  }
+
+  snapRail(node) {
+    const px = node?.size?.px;
+    if (checking() || !node || node.hidden || typeof px !== "number" || expanded(px) || px === RAIL_WIDTH) return;
+    resizeSidebar(px < (RAIL_WIDTH + EXPANDED_MIN) / 2 ? RAIL_WIDTH : EXPANDED_MIN);
   }
 
   fitSpaces(narrow) {
@@ -176,7 +182,7 @@ export default class SheetSide extends View {
     const node = findNode(root, SIDEBAR.id);
     const width = node?.size?.px ?? DEFAULT_SIDEBAR_WIDTH;
     const narrow = !expanded(width);
-    if (this.part === "top") rememberWidth(root, node);
+    if (this.part === "top") { rememberWidth(root, node); this.snapRail(node); }
     switch (this.part) {
       case "top": return this.top(t, narrow, window()?.platform === "macos", width);
       case "foot": return this.footer(t, narrow);

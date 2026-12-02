@@ -1,5 +1,5 @@
 import { div } from "gpui-kit";
-import { layout, layoutOptions, run, setShared, shared, window } from "herdr";
+import { layout, layoutOptions, run, setShared, shared } from "herdr";
 
 export const SIDEBAR = { id: "sidebar" };
 export const SPACES = { id: "spaces" };
@@ -8,8 +8,9 @@ export const RAIL_CELL = 36;
 export const RAIL_ROW = 28;
 export const railBadge = (t, color, size = 6) => div().absolute().right(-3).bottom(-2).size(size).rounded_full()
   .border_1().border_color(t.chrome).bg(color);
-export const expanded = width => typeof width === "number" && width >= 160;
-export const railWidth = () => window()?.platform === "macos" ? 76 : 44;
+export const EXPANDED_MIN = 160;
+export const RAIL_WIDTH = 44;
+export const expanded = width => typeof width === "number" && width >= EXPANDED_MIN;
 export const sidebarMode = () => layoutOptions().sidebar_button === "hide" ? "hide" : "rail";
 export const sidebarWidthKey = (name = shared("layout")) => JSON.stringify(["sidebar.width", name]);
 export const spacesSizeKey = (name = shared("layout")) => JSON.stringify(["spaces.size", name]);
@@ -56,5 +57,5 @@ export function toggleSidebar() {
   }
   setShared(sidebarWidthKey(), width);
   if (sidebarMode() === "hide") hideSidebar();
-  else resizeSidebar(railWidth());
+  else resizeSidebar(RAIL_WIDTH);
 }

@@ -142,3 +142,17 @@ test("the rail fits the spaces block once, and unfolding restores the split it h
   view.fitSpaces(false);
   expect(runs.at(-1)).toEqual(["layout.resize", { id: "spaces", weight: 1 }]);
 });
+
+test("a sidebar dragged narrow snaps to the rail or the narrowest open width, whichever is nearer", async () => {
+  const runs: unknown[][] = [];
+  const SheetSide = await load("sheet-side", "main.js", "SheetSide", {
+    View: class {}, checking: () => false, RAIL_WIDTH: 44, EXPANDED_MIN: 160,
+    expanded: (px: number) => px >= 160, resizeSidebar: (px: number) => runs.push([px]),
+  });
+  const view = new SheetSide();
+  for (const px of [76, 101]) view.snapRail({ size: { px } });
+  for (const px of [102, 159]) view.snapRail({ size: { px } });
+  for (const node of [{ size: { px: 44 } }, { size: { px: 160 } }, { size: { px: 300 } }, { hidden: true, size: { px: 76 } }, null])
+    view.snapRail(node);
+  expect(runs).toEqual([[44], [44], [160], [160]]);
+});
