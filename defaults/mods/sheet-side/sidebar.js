@@ -8,7 +8,7 @@ export const RAIL_CELL = 36;
 export const RAIL_ROW = 28;
 export const railBadge = (t, color, size = 6) => div().absolute().right(-3).bottom(-2).size(size).rounded_full()
   .border_1().border_color(t.chrome).bg(color);
-export const EXPANDED_MIN = 160;
+export const EXPANDED_MIN = 220;
 export const RAIL_WIDTH = 44;
 export const SNAP_AT = (RAIL_WIDTH + EXPANDED_MIN) / 2;
 export const expanded = width => typeof width === "number" && width >= EXPANDED_MIN;

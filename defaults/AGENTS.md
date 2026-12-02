@@ -705,8 +705,9 @@ A small layout using the retained sidebar and tab mods:
 Sidebar on the right: swap the two children of `root`. No sidebar: set
 `"hidden": true` on `sidebar` (the user can toggle it: `ctrl-shift-b`).
 Narrower than 160px, the sidebar mods draw a compact rail; folding resizes
-`sidebar` to 52, or 44 in the default layout. The default layout's sidebar,
-dragged to between 44 and 160, snaps to whichever is nearer. On macOS the window buttons overhang the tab strip when
+`sidebar` to 52. The default layout's sidebar folds to 44 and opens no
+narrower than 220: dragged to a width between, it snaps to whichever is
+nearer. On macOS the window buttons overhang the tab strip when
 the sidebar is narrower than they are, and the tabs leave room for them.
 
 ### Layouts and mods other people made

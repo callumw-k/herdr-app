@@ -145,15 +145,15 @@ test("the rail fits the spaces block once, and unfolding restores the split it h
 test("a sidebar dragged narrow snaps to the rail or the narrowest open width, whichever is nearer", async () => {
   const runs: unknown[][] = [];
   const SheetSide = await load("sheet-side", "main.js", "SheetSide", {
-    View: class {}, checking: () => false, RAIL_WIDTH: 44, EXPANDED_MIN: 160, SNAP_AT: 102,
-    expanded: (px: number) => px >= 160, resizeSidebar: (px: number) => runs.push([px]),
+    View: class {}, checking: () => false, RAIL_WIDTH: 44, EXPANDED_MIN: 220, SNAP_AT: 132,
+    expanded: (px: number) => px >= 220, resizeSidebar: (px: number) => runs.push([px]),
   });
   const view = new SheetSide();
-  for (const px of [76, 101]) view.snapRail({ size: { px } });
-  for (const px of [102, 159]) view.snapRail({ size: { px } });
-  for (const node of [{ size: { px: 44 } }, { size: { px: 160 } }, { size: { px: 300 } }, { hidden: true, size: { px: 76 } }, null])
+  for (const px of [76, 131]) view.snapRail({ size: { px } });
+  for (const px of [132, 219]) view.snapRail({ size: { px } });
+  for (const node of [{ size: { px: 44 } }, { size: { px: 220 } }, { size: { px: 300 } }, { hidden: true, size: { px: 76 } }, null])
     view.snapRail(node);
-  expect(runs).toEqual([[44], [44], [160], [160]]);
+  expect(runs).toEqual([[44], [44], [220], [220]]);
 });
 
 test("folding and unfolding send the sidebar and spaces resizes in one go", async () => {
