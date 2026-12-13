@@ -473,8 +473,16 @@ impl Model {
         self.split_with(target, axis, pane(new_pane, address))
     }
 
+    pub fn split_terminal_unfocused(&mut self, target: &str, axis: Axis, new_pane: &str, address: &str) -> bool {
+        self.insert_split(target, axis, pane(new_pane, address), false)
+    }
+
     /// Splits a pane with any block: a terminal, or a mod (a viewer beside the shell).
     pub fn split_with(&mut self, target: &str, axis: Axis, block: Node) -> bool {
+        self.insert_split(target, axis, block, true)
+    }
+
+    fn insert_split(&mut self, target: &str, axis: Axis, block: Node, focus: bool) -> bool {
         let machine = self.space_of(target).and_then(|s| s.machine.clone());
         let container = self.fresh_id_on("s", machine.as_deref());
         let new_pane = block.id.clone();
@@ -483,17 +491,27 @@ impl Model {
             return false;
         }
         c.arrangement = None;
-        c.zoomed = None;
-        c.focus(&new_pane);
+        if focus {
+            c.zoomed = None;
+            c.focus(&new_pane);
+        }
         true
     }
 
     /// Adds a pane after `target` the way its tab is laid out: in its
     /// arrangement, else split to the right. Focuses it.
     pub fn add_pane(&mut self, target: &str, block: Node) -> bool {
+        self.insert_pane(target, block, true)
+    }
+
+    pub fn add_pane_unfocused(&mut self, target: &str, block: Node) -> bool {
+        self.insert_pane(target, block, false)
+    }
+
+    fn insert_pane(&mut self, target: &str, block: Node, focus: bool) -> bool {
         let Some(tab) = self.tab_of(target) else { return false };
         if tab.arrangement.is_none() {
-            return self.split_with(target, Axis::Row, block);
+            return self.insert_split(target, Axis::Row, block, focus);
         }
         let mut panes: Vec<Node> = tab.root.panes().into_iter().cloned().collect();
         let Some(at) = panes.iter().position(|p| p.id == target) else { return false };
@@ -501,9 +519,11 @@ impl Model {
         panes.insert(at + 1, block);
         let id = tab.id.clone();
         self.rebuild(&id, panes);
-        let c = self.tab_mut(&id).unwrap();
-        c.zoomed = None;
-        c.focus(&new_pane);
+        if focus {
+            let c = self.tab_mut(&id).unwrap();
+            c.zoomed = None;
+            c.focus(&new_pane);
+        }
         true
     }
 

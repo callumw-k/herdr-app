@@ -33,6 +33,7 @@ export default class WorkspaceChrome extends View {
     const t = theme();
     const collapsed = narrow();
     if (props()?.footer) {
+      const { app, mode } = updates();
       const ready = div().size(6).rounded_full().bg(t.accent);
       const row = (id, icon, label, dim, action, badge = false) => h_flex().id(id).h(28).px(8).gap(9).items_center().rounded(8)
         .when(collapsed, el => el.w_full().h(30).px(0).justify_center().tooltip(label))
@@ -43,7 +44,7 @@ export default class WorkspaceChrome extends View {
         .when(!collapsed, el => el.child(svg(`mods/workspace-chrome/${icon}.svg`).size(14)).child(label).when(badge, el => el.child(ready)));
       return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(4).pb(8).text_size(13)
         .when(collapsed, el => el.px(4).pb(4))
-        .child(row("settings", "settings", "Settings", false, () => run("app.settings"), Boolean(updates().app.ready)))
+        .child(row("settings", "settings", "Settings", false, () => run("app.settings"), Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading)))))
         .child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" })));
     }
     return h_flex().size_full().bg(t.chrome).pl(collapsed ? 8 : 14).pr(collapsed ? 8 : 10).gap(4)
