@@ -1,7 +1,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { closeOverlay, exec, hc, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
-import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
+import { colorFill, coreMachines, DEFAULT_COLOR, PALETTE, machineKey, markFill, place } from "./spaces.js";
 
 export function formatShortcut(keys, mac) {
   const labels = mac
@@ -63,6 +63,7 @@ export class SidebarMenu {
     this.colors = false;
     this.focus = cx.focus_handle();
     this.focus.focus();
+    if (options.menu === "machine") return;
     if (options.menu !== "space") {
       this.scroll = ScrollHandle.new();
       cx.spawn(async cx => {
@@ -141,15 +142,33 @@ export class SidebarMenu {
     ];
   }
 
+  machineItems() {
+    const machine = this.options.machine ?? "";
+    return [
+      { label: "New space", icon: "plus", action: () => {
+        closeOverlay(props().overlay);
+        run("space.new", { machine });
+      } },
+      { label: "Color", icon: "circle-check", action: () => { this.colors = !this.colors; this.colorAt = -1; } },
+    ];
+  }
+
   chooseColor(token) {
-    const id = this.options.space;
-    if (spaces().some(s => s.id === id)) setShared("space.colors", { ...(shared("space.colors") ?? {}), [id]: token });
+    if (this.options.menu === "machine") {
+      setShared("machine.colors", { ...(shared("machine.colors") ?? {}), [machineKey(this.options.machine)]: token });
+    } else {
+      const id = this.options.space;
+      if (spaces().some(s => s.id === id)) setShared("space.colors", { ...(shared("space.colors") ?? {}), [id]: token });
+    }
     closeOverlay(props().overlay);
   }
 
   render(t) {
-    const menu = this.options.menu === "space" ? this.spaceItems() : this.machines();
-    const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
+    const forMachine = this.options.menu === "machine";
+    const menu = this.options.menu === "space" ? this.spaceItems() : forMachine ? this.machineItems() : this.machines();
+    const selected = forMachine
+      ? shared("machine.colors")?.[machineKey(this.options.machine)]
+      : shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
     return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
       .when(Boolean(this.scroll) && menu.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))
       .on_key_down((e, cx) => {
@@ -192,7 +211,7 @@ export class SidebarMenu {
             .tooltip(name).cursor_pointer().hover(s => s.bg(t.hover))
             .when(j === this.colorAt, el => el.bg(t.selected))
             .on_click(() => this.chooseColor(token))
-            .child(h_flex().size(16).items_center().justify_center().rounded(4).bg(markFill(t, token))
+            .child(h_flex().size(16).items_center().justify_center().rounded(4).bg(forMachine ? colorFill(t, token) : markFill(t, token))
               .when(token === selected, el => el.child(icon("check", 11).text_color(t.chrome))))))];
       }));
   }
