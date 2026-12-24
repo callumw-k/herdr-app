@@ -6162,6 +6162,7 @@ impl AppWindow {
         let mut overlays = Vec::new();
         let mut toasts = Vec::new();
         let inset = settings::z(16.0);
+        let top = settings::z(48.0);
         let gap = settings::z(8.0);
         for o in &self.overlays {
             let id = o.id.clone();
@@ -6266,8 +6267,8 @@ impl AppWindow {
         // The padding gives the cards' shadows room while keeping their positions.
         let shadow = px(16.0);
         windows.push(
-            div().absolute().right(inset).bottom(inset)
-                .max_h((viewport.height - inset * 2.0).max(px(0.0)))
+            div().absolute().right(inset).top(top)
+                .max_h((viewport.height - top - inset).max(px(0.0)))
                 .flex().flex_col().items_end().gap(gap)
                 .children(update_error_slot)
                 .when(!toasts.is_empty(), |layer| layer.child(
@@ -10591,7 +10592,7 @@ export default class Fixture extends View {
         let (view, cx) = open_window(cx, "layer-fixture", fixture, layout);
         let position = cx.update(|window, _| {
             let viewport = window.viewport_size();
-            gpui::point(viewport.width - gpui::px(100.0), viewport.height - gpui::px(64.0))
+            gpui::point(viewport.width - gpui::px(100.0), gpui::px(84.0))
         });
 
         let dialog = json!({ "kind": "dialog", "mod": "layer-fixture", "width": 150, "height": 100 });
