@@ -131,7 +131,8 @@ the highlighted line shows where it will land.
   agent and shows the shell again after exit. Double-click a tab to set its name.
 - A tab can be a **child** of another tab in its space (`spaces()[i].tabs[j].parent`,
   its id, null for a top-level tab; shared like its name). `herdr-app do tab.new`
-  run in a terminal makes the new tab a child of that terminal's tab;
+  run in a terminal makes the new tab a child of that terminal's tab
+  (top-level in the same space when `nest_new_tabs` is off);
   `tab.new {parent}` names one, `parent: ""` makes a top-level tab. A child
   opens after its parent's other children and reads `parent › child` in the
   tab bar, the picker, the window title and `hc ls`; the agents list nests its
@@ -1156,6 +1157,9 @@ What's about the user, never a look:
 - `confirm_close_space`: `false` closes a space without the "Close space?"
   dialog when the person closes it, or its last tab, by key, click or menu
   (default `true`). `herdr-app do space.close` still needs `--confirmed true`.
+- `nest_new_tabs`: `false` makes a tab that `herdr-app do tab.new` opens from
+  a terminal top-level in that terminal's space, not a child of the
+  terminal's tab (default `true`). `tab.new {parent}` still nests.
 - `arrangement`: how new tabs lay out their panes, `"vertical"`, `"horizontal"`,
   `"grid"` (default), `"stacked"`, or `"none"` (split by hand). Existing tabs keep theirs.
 - `float_width`, `float_height`: the floats' box over the tab area, up to `1` a

@@ -417,6 +417,9 @@ pub struct Person {
     /// Ask before the person closes a space. Scripts pass `confirmed` either way.
     #[serde(skip_serializing_if = "is_true")]
     pub confirm_close_space: bool,
+    /// Nest a tab opened from a terminal under that terminal's tab.
+    #[serde(skip_serializing_if = "is_true")]
+    pub nest_new_tabs: bool,
     /// Minimum terminal text contrast ratio; 1 leaves program colors unchanged.
     pub minimum_contrast: f32,
     /// macOS Option sends Alt shortcuts, or follows the keyboard layout.
@@ -530,6 +533,7 @@ impl Default for Person {
             copy_on_select: true,
             pane_scrollbars: true,
             confirm_close_space: true,
+            nest_new_tabs: true,
             minimum_contrast: 1.0,
             option_as_alt: OptionAsAlt::Auto,
             appearance: Appearance::System,
@@ -601,6 +605,7 @@ pub struct Settings {
     pub clipboard_write: bool,
     pub copy_on_select: bool,
     pub confirm_close_space: bool,
+    pub nest_new_tabs: bool,
     pub minimum_contrast: f32,
     pub option_as_alt: OptionAsAlt,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -658,6 +663,7 @@ impl Default for Settings {
             clipboard_write: true,
             copy_on_select: true,
             confirm_close_space: true,
+            nest_new_tabs: true,
             minimum_contrast: 1.0,
             option_as_alt: OptionAsAlt::Auto,
             wsl: crate::wsl::active().map(str::to_owned),
@@ -711,6 +717,7 @@ impl Settings {
             clipboard_write: person.clipboard_write,
             copy_on_select: person.copy_on_select,
             confirm_close_space: person.confirm_close_space,
+            nest_new_tabs: person.nest_new_tabs,
             minimum_contrast: person.minimum_contrast,
             option_as_alt: person.option_as_alt,
             wsl: d.wsl,

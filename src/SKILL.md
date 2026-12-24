@@ -55,7 +55,9 @@ herdr-app do agent.select --index 3
 
 `tab.new` run from your terminal makes the new tab a child of your tab: it
 opens beside its siblings and reads `parent › child`. Pass `--parent <tab id>`
-to nest it elsewhere, or `--parent ''` for a top-level tab.
+to nest it elsewhere, or `--parent ''` for a top-level tab. With the person's
+`nest_new_tabs` setting off, it is top-level in your space unless you pass
+`--parent <tab id>`.
 
 `agent.select` uses the same navigation order as `agent.next` (1 = first).
 In `keys.json`, `agent.select:3` selects the third agent in that order.

@@ -3882,6 +3882,7 @@ impl AppWindow {
                     self.prepare_space("", folder, Some(title), argv, task, None, focus, false, window)
                 } else {
                     let space = Self::owned(args, "space").or_else(|| parent.as_deref().and_then(|t| self.model.space_of(t)).map(|p| p.id.clone()));
+                    let parent = parent.filter(|_| Self::arg(args, "parent").is_some() || settings::get().nest_new_tabs);
                     self.prepare_tab(space, title, parent, folder, argv, task, focus, window)?
                 }
             }
@@ -9636,6 +9637,42 @@ export default class extends View {
             assert!(floats.root.panes().iter().any(|p| p.terminal() == Some("t-float")));
             assert!(this.pending_launches.is_empty());
         });
+    }
+
+    #[test]
+    fn new_tabs_stay_top_level_when_nesting_is_off() {
+        in_own_process("tab_new_without_nesting");
+    }
+
+    #[gpui::test]
+    fn tab_new_without_nesting(cx: &mut gpui::TestAppContext) {
+        use serde_json::json;
+        if !running_alone("tab_new_without_nesting") { return; }
+        let (view, cx) = open_window(cx, "unused", "", json!({"id":"test","type":"row","children":[]}));
+        let made = std::sync::atomic::AtomicUsize::new(0);
+        let core = crate::hc::with_test_rpc(move |request| {
+            if request["method"] != "terminal.run" { return Some(Ok(json!({}))); }
+            Some(Ok(json!({"address": format!("t-{}", made.fetch_add(1, std::sync::atomic::Ordering::Relaxed))})))
+        });
+        let replies = view.update_in(cx, |this, window, cx| {
+            this.core = core;
+            this.documents.entry(String::new()).or_default().available = true;
+            this.model.add_space("s1", "one", "", crate::model::Tab::new("a", "", "pa", "ta"));
+            this.model.add_space("s2", "two", "", crate::model::Tab::new("b", "", "pb", "tb"));
+            let mut settings = (*crate::settings::get()).clone();
+            settings.nest_new_tabs = false;
+            crate::settings::set(settings);
+            [json!({"argv":["flat"]}), json!({"argv":["named"],"parent":"a"})].map(|args| {
+                let (reply, result) = std::sync::mpsc::channel();
+                this.handle(super::Request::Control { cmd: json!({"do":"tab.new","args":args,"caller":"ta"}), reply }, window, cx);
+                result
+            })
+        });
+        cx.run_until_parked();
+        let [flat, named] = replies.map(|r| r.try_recv().unwrap());
+        assert_eq!(flat["space"], "s1", "it stays in its starter's space, not the shown one: {flat}");
+        assert!(flat.get("parent").is_none(), "{flat}");
+        assert_eq!(named["parent"], "a", "a named parent still nests: {named}");
     }
 
     #[test]
