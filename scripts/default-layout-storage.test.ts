@@ -174,3 +174,37 @@ test("folding and unfolding send the sidebar and spaces resizes in one go", asyn
   side.toggleSidebar();
   expect(runs).toEqual([["layout.resize", { id: "sidebar", px: 268 }], ["layout.resize", { id: "spaces", px: 200 }]]);
 });
+
+test("the tab list adds tabs without an agent and never repeats a helper's tab", async () => {
+  const plainTabs = await load("sheet-side", "agents.js", "plainTabs");
+  const tab = (id: string, name = "1", named = false) => ({ id, name, named });
+  const spaces = [
+    { id: "s1", name: "app", tabs: [tab("agent"), tab("helper"), tab("shell"), tab("logs", "logs", true)] },
+    { id: "s2", name: "~", tabs: [tab("home")] },
+  ];
+  const fish = { name: "fish" };
+  const panes = [
+    { tab: "agent", terminal: "t1" }, { tab: "agent", terminal: "t2", program: fish },
+    { tab: "helper", terminal: "t3" },
+    { tab: "shell", terminal: "t4", program: fish, cwd: "/code/app/" },
+    { tab: "logs", terminal: "t5", program: fish, cwd: "/var/log" },
+    { tab: "home", terminal: "t6", program: fish, cwd: "/code/docs" },
+    { tab: "home", terminal: "t7", program: { name: "Neovim" }, cwd: "/code/docs", focused: true },
+  ];
+  const rows = plainTabs(spaces, panes, [{ address: "t1", tab: "agent" }], new Set(["t3"]));
+  expect(rows.map((r: any) => [r.space.id, r.tab.id, r.label, r.folder])).toEqual([
+    ["s1", "shell", "fish", null], ["s1", "logs", "logs", "log"], ["s2", "home", "Neovim", "docs"],
+  ]);
+});
+
+test("the tab list marks where you are even when the shell beside an agent has focus", async () => {
+  const currentRow = await load("sheet-side", "agents.js", "currentRow");
+  const agents = [{ address: "t1", tab: "a" }, { address: "t2", tab: "a" }];
+  const nested = new Set(["t9"]);
+  const panes = [{ tab: "a", terminal: "t3" }, { tab: "h", terminal: "t9" }, { tab: "h", terminal: "t10" }];
+  expect(currentRow({ tab: "a", terminal: "t2", agent: "t2" }, "a", agents, nested, panes)).toBe("t2");
+  expect(currentRow({ tab: "a", terminal: "t3", agent: null }, "a", agents, nested, panes)).toBe("t1");
+  expect(currentRow({ tab: "h", terminal: "t10", agent: null }, "h", agents, nested, panes)).toBe("t9");
+  expect(currentRow({ tab: "s", terminal: "t4", agent: null }, "s", agents, nested, panes)).toBeNull();
+  expect(currentRow(null, "a", agents, nested, panes)).toBe("t1");
+});

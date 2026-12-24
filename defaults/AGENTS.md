@@ -239,19 +239,22 @@ Each file is one whole window. `layout.switch` (`ctrl-shift-l`) cycles
 through them, `layout.switch {name}` picks one; `shared("layout")` is the
 shown one's name. The default is `main` ("Herdr"). Its active tab joins
 the terminal surface, with Files and Changes beside the panes when open.
-`sheet-side` groups spaces by machine and shows agents and their helpers.
+`sheet-side` groups spaces by machine and lists every tab under its space:
+agents with their status and helpers, then tabs without an agent. Sorted by
+priority, those come last under Tabs. The tab you're in is highlighted.
 `sheet-tabs` shows tabs, opens the new-tab menu and remembers the Files or
 Changes panel per space. The welcome sets which panels are available in
 shared `"workspace.panels"`. `sheet-pane` draws pane headers. There is no
-status row; the agent count sits in the Agents heading (with how many need
-you when agents are grouped by space), and pane headers
+status row; the tab count sits in the Tabs heading (with how many agents need
+you when they are grouped by space), and pane headers
 show their folder's git branch.
 
 Under Settings > Look, Pane gaps sets the space between split panes
 (off, 4, 8 or 12), and Sidebar button chooses whether the button folds
 the sidebar to a rail or hides it. Space marks shows each space as a
 color dot or as a colored square with its first letter or leading emoji,
-also on the rail. The active space's row is tinted with its own color.
+also on the rail. The active space's row is tinted with its own color,
+a worktree's with its main checkout's.
 Helpers sets whether an agent's helpers start shown or
 folded; a person's own fold per agent is kept across restarts, and a
 helper that needs you always shows. These choices are saved under

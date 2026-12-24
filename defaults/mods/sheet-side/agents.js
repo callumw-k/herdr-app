@@ -1,7 +1,8 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
+import { agents, terminals, panes, focused, spaces, hc, run, openOverlay, shared, setAgentOrder, window, layoutOptions } from "herdr";
 import { RAIL_CELL, RAIL_ROW, railBadge } from "./sidebar.js";
+import { markFill, spaceLabel, spaceMark } from "./spaces.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
@@ -41,6 +42,29 @@ function labelsFor(list) {
     if (entry.detail === null && seen.get(entry.key) > 1) entry.detail = entry.label;
   }
   return labels;
+}
+
+export function plainTabs(allSpaces, allPanes, list, nested) {
+  const taken = new Set(list.map(a => a.tab));
+  const leads = new Map();
+  for (const pane of allPanes) {
+    if (nested.has(pane.terminal)) taken.add(pane.tab);
+    if (!leads.has(pane.tab) || pane.focused) leads.set(pane.tab, pane);
+  }
+  return allSpaces.flatMap(space => space.tabs.filter(tab => !taken.has(tab.id)).map(tab => {
+    const lead = leads.get(tab.id);
+    const folder = lead?.cwd?.replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+    const label = tab.named ? tab.name : lead?.program?.name ?? lead?.title ?? "Terminal";
+    return { tab, space, program: lead?.program, label, folder: folder && folder !== space.name && folder !== label ? folder : null };
+  }));
+}
+
+export function currentRow(at, activeTab, list, nested, allPanes) {
+  const address = at?.agent ?? at?.terminal;
+  if (address && (nested.has(address) || list.some(a => a.address === address))) return address;
+  const tab = at?.tab ?? activeTab;
+  return list.find(a => a.tab === tab)?.address
+    ?? allPanes.find(p => p.tab === tab && nested.has(p.terminal))?.terminal ?? null;
 }
 
 function age(ms) {
@@ -192,7 +216,7 @@ export class AgentList {
     if (this.persist) localStorage.setItem("agents.changed", JSON.stringify(this.changed));
   }
 
-  row(t, a, { label, detail }, members, now, byPriority, folded, forced) {
+  row(t, a, { label, detail }, members, now, byPriority, folded, forced, on) {
     const toggle = (_e, cx) => {
       cx.stop_propagation();
       saveHelperChoices({ ...helperChoices(), [a.address]: !folded });
@@ -205,7 +229,7 @@ export class AgentList {
     const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
     const helperStatus = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
     return h_flex().id(`agent-${a.address}`).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
-      .when(a.focused, el => el.bg(t.selected))
+      .when(on, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover)).cursor_pointer()
       .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
       .on_hover((over, cx) => {
@@ -217,7 +241,7 @@ export class AgentList {
       .when(Boolean(pic), el => el.child(div().id(`agent-icon-${a.address}`).flex_none().child(pic)
         .when(members.length > 0 && !forced, icon => icon.on_click(toggle))))
       .child(h_flex().flex_1().min_w(0).items_center().gap(5)
-        .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !a.focused ? t.muted : t.foreground).child(title))
+        .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !on ? t.muted : t.foreground).child(title))
         .when(full && Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${detail}`))))
       .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
       .when(members.length > 0, el => el.child(h_flex().id(`helper-fold-${a.address}`).gap(2).flex_none().items_center()
@@ -240,11 +264,24 @@ export class AgentList {
       .child(mark(t, a.status, byPriority && !a.pinned));
   }
 
-  subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority) {
+  tabRow(t, { tab, space, program, label, folder }, on, byPriority) {
+    const pic = appIcon(program, 14, t);
+    const detail = byPriority ? space.name : folder;
+    return h_flex().id(`tab-row-${tab.id}`).h(28).px(8).gap(7).rounded(7).flex_none().items_center()
+      .when(on, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
+      .tooltip([space.name, label, folder, space.machine].filter(Boolean).join(" · "))
+      .on_click(() => run("tab.select", { id: tab.id }))
+      .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: tab.id, space: space.id } } }))
+      .child(h_flex().w(15).flex_none().justify_center().when(Boolean(pic), el => el.child(div().opacity(on ? 1 : 0.6).child(pic))))
+      .child(div().flex_initial().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(label))
+      .when(Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(detail)));
+  }
+
+  subRow(t, parent, { terminal: k, status, lines }, shown, open, byPriority) {
     const pic = appIcon(k.program, 14, t);
     return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(7).flex_none().items_center()
       .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
-      .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
+      .on_click(() => run(open.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
       .children(lines.map(line => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(line), el => el.border_l(1.5).border_color(t.input))
         .when(line === "└" || line === "├", el => el.border_b(1.5).rounded_bl(6))))
@@ -309,7 +346,13 @@ export class AgentList {
     });
 
     const titles = labelsFor(ordered.map(({ agent }) => agent));
-    const shown = focused()?.agent;
+    const allSpaces = spaces(), allPanes = panes();
+    const activeTab = allSpaces.find(s => s.active)?.tabs.find(tab => tab.active)?.id;
+    const at = focused();
+    const shown = currentRow(at, activeTab, list, nested, allPanes);
+    const shownTab = at?.tab ?? activeTab;
+    const opened = new Set([...listed.keys(), ...allPanes.map(p => p.terminal).filter(Boolean)]);
+    const plain = plainTabs(allSpaces, allPanes, list, nested);
     const groups = pinned.length ? [{ id: "pinned", label: "Pinned", members: pinned }] : [];
     for (const item of rest) {
       const { agent, state } = item;
@@ -318,13 +361,35 @@ export class AgentList {
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(item);
       else groups.push({ id, label: byPriority ? sections[section] : agent.space_name, members: [item], state: byPriority ? section : null });
     }
-    return groups.flatMap(({ id, label, members, state }) => {
+    if (byPriority) {
+      if (plain.length) groups.push({ id: "tabs", label: "Tabs", members: [], tabs: plain });
+    } else {
+      const bySpace = new Map(groups.map(group => [group.id, group]));
+      const ids = allSpaces.map(s => `space-${s.id}`);
+      for (const space of allSpaces) {
+        const id = `space-${space.id}`;
+        const tabs = plain.filter(entry => entry.space.id === space.id);
+        if (tabs.length && !bySpace.has(id)) {
+          const group = { id, label: space.name, members: [] };
+          bySpace.set(id, group);
+          groups.push(group);
+        }
+        if (bySpace.has(id)) Object.assign(bySpace.get(id), { tabs, space });
+      }
+      groups.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    }
+    const colors = shared("space.colors") ?? {}, checkouts = shared("space.checkouts") ?? {};
+    return groups.flatMap(({ id, label, members, state, space, tabs = [] }) => {
       const idle = state === "idle";
       const open = idle ? this.idleOpen : !this.folded.has(id);
       const top = members.reduce((top, { agent }) => urgency(agent.status) > urgency(top) ? agent.status : top, null);
       const header = h_flex().id(`agent-section-${id}`).mt(4).h(26).px(8).gap(7).flex_none().items_center().text_size(11.5)
-        .text_color(idle ? t.muted : t[state] ?? t.dim).child(div().font_medium().truncate().child(label))
-        .when(byPriority || !open, el => el.child(div().text_color(t.dim).child(String(members.length))))
+        .text_color(idle ? t.muted : t[state] ?? t.dim)
+        .when(Boolean(space), el => el.child(h_flex().w(15).flex_none().justify_center().child(checkouts[space.id]
+          ? svg("mods/workspace-chrome/branch.svg").size(13).text_color(markFill(t, colors[checkouts[space.id]]))
+          : spaceMark(space.name, markFill(t, colors[space.id]), 15))))
+        .child(div().font_medium().truncate().child(space ? spaceLabel(label) : label))
+        .when(byPriority || !open, el => el.child(div().text_color(t.dim).child(String(members.length + tabs.length))))
         .rounded(7).hover(s => s.bg(t.hover)).cursor_pointer()
         .on_click((_e, cx) => {
           if (idle) {
@@ -343,9 +408,10 @@ export class AgentList {
         const forced = kids.some(k => k.status === "blocked");
         // Until the person chooses, the layout's option decides; a helper that needs you always shows.
         const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
-        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced),
-          ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority)))];
-      }) : [])];
+        const on = a.address === shown || (folded && kids.some(k => k.terminal.address === shown));
+        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, on),
+          ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, opened, byPriority)))];
+      }).concat(tabs.map(entry => this.tabRow(t, entry, entry.tab.id === shownTab, byPriority))) : [])];
     });
   }
 }

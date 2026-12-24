@@ -116,7 +116,7 @@ impl Staged {
     fn wrapper(&self, entry: &str, setup: &str) -> PathBuf {
         let dir = self.0.clone();
         std::fs::write(dir.join("main.js"), format!(
-            "import Real from './{entry}/main.js'; export default class Scenario extends Real {{ init(props, cx) {{ super.init(props, cx); {setup} }} }}"
+            "import Real from './{entry}/main.js'; import {{ setShared }} from 'herdr'; export default class Scenario extends Real {{ init(props, cx) {{ super.init(props, cx); {setup} }} }}"
         )).unwrap();
         dir
     }
@@ -643,7 +643,7 @@ fn herdr_sidebar_renders_its_lists_and_menus(cx: &mut TestAppContext) {
     let staged = Staged::new();
     for (props, expected) in [
         (json!({"part":"spaces"}), "Spaces"),
-        (json!({"part":"agents"}), "Agents"),
+        (json!({"part":"agents"}), "Tabs"),
         (json!({"part":"top"}), "Search"),
         (json!({"part":"foot"}), "This computer"),
         (json!({"menu":"machines"}), "Manage machines"),
@@ -654,6 +654,34 @@ fn herdr_sidebar_renders_its_lists_and_menus(cx: &mut TestAppContext) {
         values.insert("checking".into(), json!(true));
         let tree = describe_with_values(cx, &staged, "mods/sheet-side", values, None).unwrap();
         assert!(tree.contains(expected), "{tree}");
+    }
+}
+
+#[gpui::test]
+fn herdr_sidebar_lists_tabs_without_an_agent(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    for (sort, section) in [("grouped", "agent-section-space-s3"), ("priority", "agent-section-tabs")] {
+        let mut values = fixture(true, json!({"part":"agents"}), updates("current", "current"));
+        values.insert("checking".into(), json!(true));
+        let shell = json!({"key":"shell","name":"fish","icon":"icons/shell.svg","tint":true,"tile":null,"color":null,"shell":true,"agent":false});
+        let tab = |id: &str| json!({"id":id,"index":1,"name":"1","named":false,"active":true,"status":null,"panes":1});
+        let list = values.get_mut("spaces").unwrap().as_array_mut().unwrap();
+        list[0]["tabs"].as_array_mut().unwrap().push(tab("tab3"));
+        list.push(json!({"id":"s3","index":3,"name":"tree","folder":"/fixture/tree","machine":null,"active":false,"status":null,"tabs":[tab("tab4")]}));
+        for (pane, tab) in [("p3", "tab3"), ("p4", "tab4")] {
+            values.get_mut("panes").unwrap().as_array_mut().unwrap()
+                .push(json!({"pane":pane,"terminal":pane,"tab":tab,"title":"fish","cwd":"/fixture/docs","status":null,"program":shell,"focused":false}));
+        }
+        values.insert("focused".into(), json!({"space":"s1","tab":"tab3","pane":"p3","terminal":"p3","agent":null}));
+        let setup = format!("setShared('agents.sort', '{sort}'); setShared('space.checkouts', {{ s3: 's1' }});");
+        let tree = describe_with_values(cx, &staged, "mods/sheet-side", values, Some(&setup)).unwrap();
+        assert!(tree.contains(section), "{tree}");
+        assert!(tree.contains("tab-row-tab3") && tree.contains("tab-row-tab4"), "{tree}");
+        assert!(!tree.contains("tab-row-tab1"), "an agent's tab is listed twice: {tree}");
+        let selected = format!(".bg[Str(\"{}\")]", crate::settings::theme()["selected"]);
+        let marked: Vec<_> = tree.lines().filter(|l| l.contains(":id[") && l.split(":hover").next().unwrap().contains(&selected)).collect();
+        assert!(marked.len() == 1 && marked[0].contains("tab-row-tab3"), "{marked:?}");
     }
 }
 
