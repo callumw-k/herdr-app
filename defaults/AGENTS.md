@@ -836,13 +836,14 @@ Target IDs (`id`, `pane`, `space`, `terminal`) must be strings. Other non-null
 types are rejected before a current-target default applies; null means omitted.
 The main ones:
 
-- Spaces: `space.new {name?, folder?, tab?, argv?, task?, machine?, focus?}`
+- Spaces: `space.new {name?, folder?, tab?, argv?, task?, machine?, focus?, pin?}`
   (machine: another machine from `hc machine ls`; omitted: the focused space's
   machine for keys and clicks, this computer for scripts; `""`: this computer.
   The space lives there, its tabs and splits stay there, and `spaces()` gives
   each space's `machine`, null here. Without folder, its terminals start in
   the focused terminal's folder when that terminal is on the same machine,
-  else in that machine's home),
+  else in that machine's home. `pin: true` pins it to the folder it starts in,
+  as `space.pin` does, when that is a full path),
   `space.close {id?, confirmed?}`, `space.rename {id?, name}` ("": Herdr's name again),
   `space.move {id, index}`, `space.select {index | id}`, `space.next`, `space.prev`,
   `space.pin {id?, path?}` (no path: pin where its focused terminal is, or unpin
@@ -1278,7 +1279,9 @@ has 124 programs (agents, editors, runtimes, tools, databases, infra);
   space's first terminal is), or with `{branch, tab?, argv?}` to make one at once with
   that first tab; checkouts go to
   `<worktrees.directory>/<repo>/<branch>` on the space's machine (default
-  `~/.herdr/worktrees`; see settings.json above); the
+  `~/.herdr/worktrees`; see settings.json above); a space it makes for a
+  linked worktree is pinned to that checkout, so a `cd` inside it stays there
+  when the repo's own space is pinned above it; the
   default sidebar nests worktree spaces under their repo's and shows each
   space's repo, branch, ahead/behind and uncommitted changes). Shipped mods
   are Herdr's; duplicate with `mod.clone` before editing.

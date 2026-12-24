@@ -142,6 +142,14 @@ pub fn toggled_pin(current: Option<&str>, cwd: &str, local: bool) -> Option<Stri
     (!current.is_some_and(|p| same(p, cwd, local))).then(|| cwd.to_owned())
 }
 
+/// The pin of a space made pinned where it starts: that folder, when it's a
+/// full path. Another machine's home isn't known here, so a space started
+/// there without a folder stays unpinned.
+pub fn pin_at(folder: &str, local: bool, home: &str) -> Option<String> {
+    let path = if local { expand(folder, home) } else { folder.trim().to_owned() };
+    absolute(&path).then_some(path)
+}
+
 /// Declares `path` on `machine`, or undeclares it when an entry (not a
 /// projects folder) already names it. Returns whether it's declared now.
 pub fn toggle_repo(repos: &mut Vec<Repo>, path: &str, machine: Option<&str>, home: &str) -> bool {
@@ -309,6 +317,19 @@ mod tests {
         assert_eq!(toggled_pin(None, "/ws", false).as_deref(), Some("/ws"));
         assert_eq!(toggled_pin(Some("/ws/"), "/ws", false), None);
         assert_eq!(toggled_pin(Some("/ws"), "/other", false).as_deref(), Some("/other"));
+    }
+
+    #[test]
+    fn a_space_made_pinned_takes_its_start_folder_only_when_that_is_a_full_path() {
+        assert_eq!(pin_at("/r/.worktrees/wt", true, "/h").as_deref(), Some("/r/.worktrees/wt"));
+        assert_eq!(pin_at("~/code/wt", true, "/h").as_deref(), Some("/h/code/wt"));
+        assert_eq!(pin_at("/srv/wt", false, "/h").as_deref(), Some("/srv/wt"));
+        assert_eq!(pin_at("", false, "/h"), None, "another machine's home isn't known here");
+        assert_eq!(pin_at("~/wt", false, "/h"), None);
+        let m = spaces(&[("main", Some("/r"), None), ("wt", pin_at("/r/.worktrees/wt", true, "/h").as_deref(), None), ("loose", None, None)]);
+        let open = firsts(&[("main", "/r"), ("wt", "/r/.worktrees/wt"), ("loose", "/r/.worktrees/wt")]);
+        assert_eq!(decide(&m, "wt", "/r/.worktrees/wt/src", true, &open, &[repo("/r")], "/h"), None, "its own pin keeps it out of the repo's space");
+        assert_eq!(decide(&m, "loose", "/r/.worktrees/wt/src", true, &open, &[repo("/r")], "/h"), Some(Follow::Join("wt".into())));
     }
 
     #[test]

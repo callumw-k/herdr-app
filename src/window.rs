@@ -477,7 +477,7 @@ pub fn follow_notification_clicks(cx: &mut App) {
 }
 
 enum LaunchTarget {
-    Space { name: String, tab_name: String },
+    Space { name: String, tab_name: String, pin: bool },
     Tab { name: String, parent: Option<String> },
     Split { target: String, axis: Axis },
     AddPane { target: String },
@@ -3212,12 +3212,14 @@ impl AppWindow {
         }
         let focus = focus && same_view;
         let result = match target {
-            LaunchTarget::Space { name, tab_name } => {
+            LaunchTarget::Space { name, tab_name, pin } => {
                 let first_tab = Tab::new(&tab, &tab_name, &pane, address);
                 if focus { self.model.add_space(&space, &name, &cwd, first_tab) }
                 else { self.model.add_space_unshown(&space, &name, &cwd, first_tab) }
+                let path = pin.then(|| crate::follow::pin_at(&cwd, machine.is_none(), &home())).flatten();
                 if let Some(new_space) = self.model.space_mut(&space) {
                     new_space.machine = machine;
+                    new_space.path = path;
                 }
                 json!({ "space": space, "tab": tab, "terminal": address })
             }
@@ -3316,7 +3318,7 @@ impl AppWindow {
     /// A space with its first tab and terminal, shown at once unless focus is false.
     /// `machine`: another machine (`hc machine ls`). Without `folder`, it starts in the
     /// focused pane's folder when that pane is on the same machine, else in that machine's home.
-    fn prepare_space(&mut self, name: &str, folder: Option<String>, ctx_name: Option<&str>, argv: Option<Vec<String>>, task: Option<&str>, machine: Option<String>, focus: bool, window: &Window) -> TerminalLaunch {
+    fn prepare_space(&mut self, name: &str, folder: Option<String>, ctx_name: Option<&str>, argv: Option<Vec<String>>, task: Option<&str>, machine: Option<String>, focus: bool, pin: bool, window: &Window) -> TerminalLaunch {
         let follow = folder.is_none();
         let on = machine.as_deref();
         // The focused pane's folder only means something on its own machine.
@@ -3330,6 +3332,7 @@ impl AppWindow {
             target: LaunchTarget::Space {
                 name: name.trim().to_owned(),
                 tab_name: ctx_name.unwrap_or_default().trim().to_owned(),
+                pin,
             },
             argv: Self::agent_argv(argv, task, on),
             machine, space, tab: ctx, pane, focus, cwd: folder, follow, size,
@@ -3864,7 +3867,11 @@ impl AppWindow {
                 let (title, folder, argv, task) = tab_args();
                 let focus = Self::focus(args).ok_or("space.new focus is true or false")?;
                 let machine = Self::owned(args, "machine").filter(|m| !m.is_empty());
-                self.prepare_space(title, folder, Self::arg(args, "tab"), argv, task, machine, focus, window)
+                let pin = match args.get("pin") {
+                    None | Some(Value::Null) => false,
+                    Some(v) => v.as_bool().ok_or("space.new pin is true or false")?,
+                };
+                self.prepare_space(title, folder, Self::arg(args, "tab"), argv, task, machine, focus, pin, window)
             }
             "tab.new" if Self::arg(args, "mod").is_none() => {
                 let (title, folder, argv, task) = tab_args();
@@ -3872,7 +3879,7 @@ impl AppWindow {
                 let parent = self.model.new_tab_parent(Self::arg(args, "parent"), self.caller.as_deref(), Self::arg(args, "space"))?;
                 // A person's new tab with no space open starts one.
                 if person && args.get("space").is_none() && parent.is_none() && self.model.active_space().is_none() {
-                    self.prepare_space("", folder, Some(title), argv, task, None, focus, window)
+                    self.prepare_space("", folder, Some(title), argv, task, None, focus, false, window)
                 } else {
                     let space = Self::owned(args, "space").or_else(|| parent.as_deref().and_then(|t| self.model.space_of(t)).map(|p| p.id.clone()));
                     self.prepare_tab(space, title, parent, folder, argv, task, focus, window)?
@@ -9439,7 +9446,7 @@ export default class extends View {
         let pane = view.update_in(cx, |this, window, cx| {
             this.core = core;
             this.documents.entry(String::new()).or_default().available = true;
-            let mut launch = this.prepare_space("one", None, None, None, None, None, true, window);
+            let mut launch = this.prepare_space("one", None, None, None, None, None, true, false, window);
             launch.size = Some((93, 27));
             let pane = launch.pane.clone();
             this.start_launch(launch, "space.new", None, window, cx);
@@ -9480,6 +9487,28 @@ export default class extends View {
             assert_eq!(request["cols"], cols);
             assert_eq!(request["rows"], rows);
         }
+    }
+
+    #[test]
+    fn a_space_made_pinned_is_pinned_where_it_starts() {
+        in_own_process("pinned_space_launch");
+    }
+
+    #[gpui::test]
+    fn pinned_space_launch(cx: &mut gpui::TestAppContext) {
+        use serde_json::json;
+        if !running_alone("pinned_space_launch") { return; }
+        let (view, cx) = open_window(cx, "unused", "", json!({"id":"test","type":"row","children":[]}));
+        view.update_in(cx, |this, window, _| {
+            this.documents.entry(String::new()).or_default().available = true;
+            for (address, pin, path) in [("t1", true, Some("/r/.worktrees/wt")), ("t2", false, None)] {
+                let launch = this.prepare_launch("space.new", &json!({"folder": "/r/.worktrees/wt", "pin": pin}), false, window).unwrap().unwrap();
+                let space = launch.space.clone();
+                this.commit_launch(launch, address, "/r/.worktrees/wt".into(), true).unwrap();
+                assert_eq!(this.model.space(&space).unwrap().path.as_deref(), path);
+            }
+            assert!(this.prepare_launch("space.new", &json!({"pin": "yes"}), false, window).is_err());
+        });
     }
 
     #[test]

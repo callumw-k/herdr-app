@@ -93,9 +93,11 @@ test("open clicks read fresh snapshots once and select an existing space or crea
   snapshot([], []);
   worktree.open(checkout);
   expect(reads).toEqual({ spaces: 3, panes: 3 });
-  expect(writes[1]).toEqual(["space.new", { folder: checkout.path, machine: "" }]);
+  expect(writes[1]).toEqual(["space.new", { folder: checkout.path, machine: "", pin: true }]);
   worktree.open(undefined);
   expect(reads).toEqual({ spaces: 3, panes: 3 });
+  worktree.open({ ...checkout, main: true });
+  expect(writes[2]).toEqual(["space.new", { folder: checkout.path, machine: "", pin: false }]);
 });
 
 for (const on of [undefined, null, "server"]) {
@@ -165,7 +167,7 @@ test("space matching keeps deepest checkout, machine, live-folder and fallback r
   ]);
   for (const checkout of worktree.list) worktree.open(checkout);
   expect(writes).toEqual([
-    ["space.new", { folder: paths[0], machine: "" }],
+    ["space.new", { folder: paths[0], machine: "", pin: true }],
     ["space.select", { id: "nested" }],
     ["space.select", { id: "fallback" }],
     ["space.select", { id: "other" }],
@@ -205,7 +207,7 @@ test("configured roots drive both the checkout and its space, expanding the targ
     expect(await worktree.create()).toBe("");
     expect(executions[1].args).toEqual(["worktree", "add", folder, "feature/new"]);
     expect(executions[1].on).toBe(on);
-    expect(writes).toEqual([["space.new", { folder, machine: on ?? "", tab: undefined, argv: undefined }]]);
+    expect(writes).toEqual([["space.new", { folder, machine: on ?? "", tab: undefined, argv: undefined, pin: true }]]);
     expect(textOf(worktree.render({}).node)).toContain(`${expected.replace(userHome.replace(/\\/g, "/"), "~")}/repo/`);
   }
 });
