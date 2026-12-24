@@ -242,6 +242,8 @@ the terminal surface, with Files and Changes beside the panes when open.
 `sheet-side` groups spaces by machine and lists every tab under its space:
 agents with their status and helpers, then tabs without an agent. Sorted by
 priority, those come last under Tabs. The tab you're in is highlighted.
+A space whose rows are all on one other machine names it in its header;
+otherwise each agent row names its own.
 `sheet-tabs` shows tabs, opens the new-tab menu and remembers the Files or
 Changes panel per space. The welcome sets which panels are available in
 shared `"workspace.panels"`. `sheet-pane` draws pane headers. There is no

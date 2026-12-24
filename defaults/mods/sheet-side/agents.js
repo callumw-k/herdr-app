@@ -59,6 +59,13 @@ export function plainTabs(allSpaces, allPanes, list, nested) {
   }));
 }
 
+const machineOf = address => address.includes("/") ? address.split("/")[0] : null;
+
+export function groupMachine(members, tabs) {
+  const names = new Set([...members.map(({ agent }) => machineOf(agent.address)), ...tabs.map(({ space }) => space.machine)]);
+  return names.size === 1 ? [...names][0] : null;
+}
+
 export function currentRow(at, activeTab, list, nested, allPanes) {
   const address = at?.agent ?? at?.terminal;
   if (address && (nested.has(address) || list.some(a => a.address === address))) return address;
@@ -216,14 +223,14 @@ export class AgentList {
     if (this.persist) localStorage.setItem("agents.changed", JSON.stringify(this.changed));
   }
 
-  row(t, a, { label, detail }, members, now, byPriority, folded, forced, on) {
+  row(t, a, { label, detail }, members, now, byPriority, folded, forced, on, onHeader) {
     const toggle = (_e, cx) => {
       cx.stop_propagation();
       saveHelperChoices({ ...helperChoices(), [a.address]: !folded });
       cx.notify();
     };
     const duration = age(now - this.changed[a.address].at);
-    const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
+    const machine = machineOf(a.address);
     const pic = appIcon(a.program, 15, t);
     const full = byPriority || a.pinned;
     const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
@@ -243,7 +250,7 @@ export class AgentList {
       .child(h_flex().flex_1().min_w(0).items_center().gap(5)
         .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !on ? t.muted : t.foreground).child(title))
         .when(full && Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${detail}`))))
-      .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
+      .when(Boolean(machine) && !onHeader, el => el.child(div().id(`agent-machine-${a.address}`).text_size(10).text_color(t.dim).child(machine)))
       .when(members.length > 0, el => el.child(h_flex().id(`helper-fold-${a.address}`).gap(2).flex_none().items_center()
         .text_size(11.5).text_color(folded ? t[helperStatus] ?? t.dim : t.dim)
         .when(!forced, btn => btn.h(18).px(3).rounded(4).cursor_pointer()
@@ -286,7 +293,7 @@ export class AgentList {
         .when(Boolean(line), el => el.border_l(1.5).border_color(t.input))
         .when(line === "└" || line === "├", el => el.border_b(1.5).rounded_bl(6))))
       .when(Boolean(pic), el => el.child(div().mr(8).child(pic)))
-      .child(div().flex_1().min_w(0).truncate().text_color(k.address === shown ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
+      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(k.address === shown ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
       .child(mark(t, status, byPriority));
   }
 
@@ -379,16 +386,18 @@ export class AgentList {
       groups.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
     }
     const colors = shared("space.colors") ?? {}, checkouts = shared("space.checkouts") ?? {};
-    return groups.flatMap(({ id, label, members, state, space, tabs = [] }) => {
+    return groups.flatMap(({ id, label, members, state, space, tabs = [] }, index) => {
       const idle = state === "idle";
       const open = idle ? this.idleOpen : !this.folded.has(id);
       const top = members.reduce((top, { agent }) => urgency(agent.status) > urgency(top) ? agent.status : top, null);
-      const header = h_flex().id(`agent-section-${id}`).mt(4).h(26).px(8).gap(7).flex_none().items_center().text_size(11.5)
-        .text_color(idle ? t.muted : t[state] ?? t.dim)
+      const machine = space ? groupMachine(members, tabs) : null;
+      const header = h_flex().id(`agent-section-${id}`).mt(index ? 12 : 4).h(26).px(8).gap(7).flex_none().items_center()
+        .text_size(byPriority ? 11.5 : 12.5)
+        .text_color(!byPriority ? t.foreground : idle ? t.muted : t[state] ?? t.dim)
         .when(Boolean(space), el => el.child(h_flex().w(15).flex_none().justify_center().child(checkouts[space.id]
           ? svg("mods/workspace-chrome/branch.svg").size(13).text_color(markFill(t, colors[checkouts[space.id]]))
           : spaceMark(space.name, markFill(t, colors[space.id]), 15))))
-        .child(div().font_medium().truncate().child(space ? spaceLabel(label) : label))
+        .child(div().min_w(0).truncate().when(byPriority, el => el.font_medium()).when(!byPriority, el => el.font_semibold()).child(space ? spaceLabel(label) : label))
         .when(byPriority || !open, el => el.child(div().text_color(t.dim).child(String(members.length + tabs.length))))
         .rounded(7).hover(s => s.bg(t.hover)).cursor_pointer()
         .on_click((_e, cx) => {
@@ -400,6 +409,7 @@ export class AgentList {
           cx.notify();
         })
         .child(div().flex_1())
+        .when(Boolean(machine), el => el.child(div().id(`space-machine-${id}`).flex_none().text_size(10).text_color(t.dim).child(machine)))
         .when(!open && !byPriority && top && top !== "idle", el => el.child(mark(t, top, true)))
         .when(!open || idle, el => el.child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).text_color(t.dim)));
       const choices = helperChoices();
@@ -409,7 +419,7 @@ export class AgentList {
         // Until the person chooses, the layout's option decides; a helper that needs you always shows.
         const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
         const on = a.address === shown || (folded && kids.some(k => k.terminal.address === shown));
-        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, on),
+        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, on, Boolean(machine)),
           ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, opened, byPriority)))];
       }).concat(tabs.map(entry => this.tabRow(t, entry, entry.tab.id === shownTab, byPriority))) : [])];
     });

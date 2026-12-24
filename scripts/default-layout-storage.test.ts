@@ -208,3 +208,14 @@ test("the tab list marks where you are even when the shell beside an agent has f
   expect(currentRow({ tab: "s", terminal: "t4", agent: null }, "s", agents, nested, panes)).toBeNull();
   expect(currentRow(null, "a", agents, nested, panes)).toBe("t1");
 });
+
+test("a space's header names a machine only when every row in it is on that machine", async () => {
+  const groupMachine = await load("sheet-side", "agents.js", "groupMachine");
+  const agent = (address: string) => ({ agent: { address } });
+  const tab = (machine: string | null) => ({ space: { machine } });
+  expect(groupMachine([agent("vm/t1"), agent("vm/t2")], [tab("vm")])).toBe("vm");
+  expect(groupMachine([], [tab("vm")])).toBe("vm");
+  expect(groupMachine([agent("vm/t1"), agent("mac/t2")], [])).toBeNull();
+  expect(groupMachine([agent("vm/t1")], [tab(null)])).toBeNull();
+  expect(groupMachine([agent("t1"), agent("t2")], [tab(null)])).toBeNull();
+});

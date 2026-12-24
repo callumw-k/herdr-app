@@ -685,6 +685,24 @@ fn herdr_sidebar_lists_tabs_without_an_agent(cx: &mut TestAppContext) {
     }
 }
 
+#[gpui::test]
+fn herdr_sidebar_names_a_shared_machine_on_the_space(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    for (sort, on_header) in [("grouped", true), ("priority", false)] {
+        let mut values = fixture(true, json!({"part":"agents"}), updates("current", "current"));
+        values.insert("checking".into(), json!(true));
+        let agents = values.get_mut("agents").unwrap().as_array_mut().unwrap();
+        agents.truncate(1);
+        agents[0]["address"] = json!("vm/t1");
+        agents[0]["pinned"] = json!(false);
+        let setup = format!("setShared('agents.sort', '{sort}');");
+        let tree = describe_with_values(cx, &staged, "mods/sheet-side", values, Some(&setup)).unwrap();
+        assert_eq!(tree.contains("space-machine-"), on_header, "{sort}: {tree}");
+        assert_eq!(tree.contains("agent-machine-vm/t1"), !on_header, "{sort}: {tree}");
+    }
+}
+
 /// A mod's localStorage write lands on the executor; one that lands after the
 /// staged folder's drop recreates it, and the folder outlives the test.
 #[gpui::test]
