@@ -414,6 +414,9 @@ pub struct Person {
     /// A draggable scroll position thumb at a terminal pane's right edge.
     #[serde(skip_serializing_if = "is_true")]
     pub pane_scrollbars: bool,
+    /// Ask before the person closes a space. Scripts pass `confirmed` either way.
+    #[serde(skip_serializing_if = "is_true")]
+    pub confirm_close_space: bool,
     /// Minimum terminal text contrast ratio; 1 leaves program colors unchanged.
     pub minimum_contrast: f32,
     /// macOS Option sends Alt shortcuts, or follows the keyboard layout.
@@ -526,6 +529,7 @@ impl Default for Person {
             clipboard_write: true,
             copy_on_select: true,
             pane_scrollbars: true,
+            confirm_close_space: true,
             minimum_contrast: 1.0,
             option_as_alt: OptionAsAlt::Auto,
             appearance: Appearance::System,
@@ -596,6 +600,7 @@ pub struct Settings {
     pub terminal_opacity: f32,
     pub clipboard_write: bool,
     pub copy_on_select: bool,
+    pub confirm_close_space: bool,
     pub minimum_contrast: f32,
     pub option_as_alt: OptionAsAlt,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -652,6 +657,7 @@ impl Default for Settings {
             terminal_opacity: 1.0,
             clipboard_write: true,
             copy_on_select: true,
+            confirm_close_space: true,
             minimum_contrast: 1.0,
             option_as_alt: OptionAsAlt::Auto,
             wsl: crate::wsl::active().map(str::to_owned),
@@ -704,6 +710,7 @@ impl Settings {
             sounds: person.sounds.clone(),
             clipboard_write: person.clipboard_write,
             copy_on_select: person.copy_on_select,
+            confirm_close_space: person.confirm_close_space,
             minimum_contrast: person.minimum_contrast,
             option_as_alt: person.option_as_alt,
             wsl: d.wsl,

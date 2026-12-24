@@ -3954,10 +3954,11 @@ impl AppWindow {
             "space.close" => {
                 let Some(id) = Self::owned(a, "id").or_else(|| self.model.active.clone()) else { return self.fail("no space to close") };
                 let Some(p) = self.model.space(&id) else { return self.fail(format!("no space {id:?}")) };
-                if a.get("confirmed").and_then(Value::as_bool) != Some(true) {
-                    if !person {
-                        return self.fail("space.close ends its terminals: pass confirmed: true");
-                    }
+                let confirmed = a.get("confirmed").and_then(Value::as_bool) == Some(true);
+                if !confirmed && !person {
+                    return self.fail("space.close ends its terminals: pass confirmed: true");
+                }
+                if !confirmed && settings::get().confirm_close_space {
                     let panes: usize = p.tabs.iter().map(|c| c.root.panes().len()).sum();
                     let detail = format!("{} \u{2014} {} tabs, {} terminals", self.model.space_name(p, &home()), p.tabs.len(), panes);
                     self.confirm("Close space?", &detail, "space.close", json!({ "id": id, "confirmed": true }), window, cx);
@@ -9093,6 +9094,39 @@ export default class extends View {
             assert_eq!(prompts(this), 0, "a second press closes the prompt");
             this.run("tab.rename", json!({}), window, cx);
             assert_eq!(prompts(this), 1, "and a third opens it again");
+        }));
+    }
+
+    #[test]
+    fn closing_a_space_asks_unless_the_setting_is_off() {
+        in_own_process("close_space_confirmation");
+    }
+
+    #[gpui::test]
+    fn close_space_confirmation(cx: &mut gpui::TestAppContext) {
+        use serde_json::json;
+        if !running_alone("close_space_confirmation") {
+            return;
+        }
+        let (view, cx) = open_window(cx, "unused", "", json!({
+            "id": "root", "type": "block", "content": { "tab": "active" }
+        }));
+        cx.update(|window, cx| view.update(cx, |this, cx| {
+            this.model.add_space("sp1", "", "/tmp", crate::model::Tab::new("tb1", "", "p1", "t1"));
+            this.documents.entry(String::new()).or_default().available = true;
+            this.sync(window, cx);
+            let asked = this.overlays.len();
+            this.run("tab.close", json!({}), window, cx);
+            assert_eq!(this.overlays.len(), asked + 1, "the person is asked first");
+            assert!(this.model.space("sp1").is_some());
+            let mut settings = (*crate::settings::get()).clone();
+            settings.confirm_close_space = false;
+            crate::settings::set(settings);
+            assert!(this.run_as("space.close", json!({ "id": "sp1" }), false, window, cx).get("error").is_some(), "scripts still pass confirmed");
+            assert!(this.model.space("sp1").is_some());
+            this.run("tab.close", json!({}), window, cx);
+            assert_eq!(this.overlays.len(), asked + 1);
+            assert!(this.model.space("sp1").is_none());
         }));
     }
 

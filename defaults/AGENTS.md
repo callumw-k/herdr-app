@@ -859,7 +859,7 @@ The main ones:
   toast with its exit code and last output lines. Or `tab.new {name?, space?, mod,
   props?, focus?}` for a tab whose only pane is a mod (a file, a board; split a shell
   in beside it like any tab), `tab.close {id?, confirmed?}` (closing the last tab
-  closes its space and asks first unless confirmed),
+  closes its space and asks first unless confirmed or `confirm_close_space` is off),
   `tab.rename {id?, name}` ("": its number again), `tab.move {id?, index | by}` (by: places left (-) or right (+), skipping settled tabs as `tab.next` does, wrapping),
   `tab.select {index | id}`, `tab.next`, `tab.prev`, `tab.next_global`,
   `tab.prev_global` (every tab of every space in order, wrapping),
@@ -1152,6 +1152,9 @@ What's about the user, never a look:
   pane's right edge (default `true`). It shows only when the pane has
   scrollback — never on the alternate screen (editors, pagers) — and
   drags to move through it.
+- `confirm_close_space`: `false` closes a space without the "Close space?"
+  dialog when the person closes it, or its last tab, by key, click or menu
+  (default `true`). `herdr-app do space.close` still needs `--confirmed true`.
 - `arrangement`: how new tabs lay out their panes, `"vertical"`, `"horizontal"`,
   `"grid"` (default), `"stacked"`, or `"none"` (split by hand). Existing tabs keep theirs.
 - `float_width`, `float_height`: the floats' box over the tab area, up to `1` a
