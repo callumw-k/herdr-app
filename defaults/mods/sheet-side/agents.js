@@ -67,9 +67,11 @@ export function groupMachine(members, tabs) {
 }
 
 export function currentRow(at, activeTab, list, nested, allPanes) {
-  const address = at?.agent ?? at?.terminal;
-  if (address && (nested.has(address) || list.some(a => a.address === address))) return address;
   const tab = at?.tab ?? activeTab;
+  const address = at?.agent ?? at?.terminal;
+  const listed = list.find(a => a.address === address);
+  const home = listed?.tab ?? allPanes.find(p => p.terminal === address)?.tab;
+  if (address && (listed || nested.has(address)) && (home ?? tab) === tab) return address;
   return list.find(a => a.tab === tab)?.address
     ?? allPanes.find(p => p.tab === tab && nested.has(p.terminal))?.terminal ?? null;
 }

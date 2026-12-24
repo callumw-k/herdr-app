@@ -209,6 +209,17 @@ test("the tab list marks where you are even when the shell beside an agent has f
   expect(currentRow(null, "a", agents, nested, panes)).toBe("t1");
 });
 
+test("an agent named only as the fallback, from another tab, is not where you are", async () => {
+  const currentRow = await load("sheet-side", "agents.js", "currentRow");
+  const agents = [{ address: "t1", tab: "a" }, { address: "t5", tab: "b" }];
+  const nested = new Set(["t8", "t9"]);
+  const panes = [{ tab: "a", terminal: "t3" }, { tab: "h", terminal: "t9" }, { tab: "s", terminal: "t4" }];
+  expect(currentRow({ tab: "s", terminal: "t4", agent: "t1" }, "s", agents, nested, panes)).toBeNull();
+  expect(currentRow({ tab: "s", terminal: "t4", agent: "t9" }, "s", agents, nested, panes)).toBeNull();
+  expect(currentRow({ tab: "a", terminal: "t3", agent: "t5" }, "a", agents, nested, panes)).toBe("t1");
+  expect(currentRow({ tab: "s", terminal: "t4", agent: "t8" }, "s", agents, nested, panes)).toBe("t8");
+});
+
 test("a space's header names a machine only when every row in it is on that machine", async () => {
   const groupMachine = await load("sheet-side", "agents.js", "groupMachine");
   const agent = (address: string) => ({ agent: { address } });
